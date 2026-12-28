@@ -11,6 +11,7 @@ import {
   ExternalLink,
   User,
 } from 'lucide-react';
+import { resolveFileUrl } from '../../services/api';
 
 function Section({ title, children }) {
   return (
@@ -137,7 +138,7 @@ export default function ProfileFilled({ profile, onEdit }) {
 
             {profile.cvUrl && (
               <a
-                href={profile.cvUrl}
+                href={resolveFileUrl(profile.cvUrl)}
                 target="_blank"
                 rel="noreferrer"
                 className="w-full flex items-center justify-center gap-2 border border-[#0B173D] text-[#0B173D] text-xs font-semibold py-2 rounded-xl hover:bg-[#eef0f8] transition-colors"

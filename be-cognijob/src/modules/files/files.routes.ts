@@ -32,11 +32,15 @@ filesRouter.get(
       }
 
       const buffer = Buffer.from(file.dataBase64, "base64");
+      const safeHeaderFileName = file.fileName.replace(/["\r\n\\]/g, "_");
+      // Lepas CSP ketat helmet (`object-src 'none'`) agar PDF viewer bawaan browser bisa merender PDF inline
+      res.removeHeader("Content-Security-Policy");
+      res.setHeader("Cross-Origin-Resource-Policy", "cross-origin");
       res.setHeader("Content-Type", file.mimeType);
       res.setHeader("Content-Length", String(buffer.length));
-      res.setHeader("Content-Disposition", `inline; filename="${file.fileName}"`);
+      res.setHeader("Content-Disposition", `inline; filename="${safeHeaderFileName}"`);
       res.setHeader("Cache-Control", "public, max-age=31536000, immutable");
-      return res.send(buffer);
+      return res.status(200).send(buffer);
     } catch (error) {
       return next(error);
     }

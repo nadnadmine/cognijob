@@ -20,6 +20,7 @@ import {
 } from 'lucide-react';
 import { getApplicantDetail, updateApplicantStatus } from '../../services/jobServices';
 import { openConversation } from '../../services/conversationServices';
+import { resolveFileUrl } from '../../services/api';
 
 const safeParseList = (data) => {
   if (!data) return [];
@@ -384,7 +385,7 @@ const ApplicantDetail = () => {
             <div className="flex flex-wrap gap-3 pt-2">
               {applicant.cvUrl && (
                 <a
-                  href={applicant.cvUrl}
+                  href={resolveFileUrl(applicant.cvUrl)}
                   target="_blank"
                   rel="noreferrer"
                   className="inline-flex items-center justify-center gap-2 px-6 py-2.5 border-2 border-[#1E42AC] text-[#1E42AC] rounded-xl font-bold text-[13px] hover:bg-[#1E42AC] hover:text-white transition-all shadow-sm"

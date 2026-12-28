@@ -23,7 +23,9 @@ vi.mock("../db/index.js", async () => {
 
 vi.mock("../lib/storage.js", () => ({
   uploadFile: mockUploadFile,
-  deleteFile: mockDeleteFile
+  deleteFile: mockDeleteFile,
+  getRequestOrigin: () => "http://localhost:3000",
+  normalizeStoredFileUrl: (url: string | null | undefined) => url ?? null
 }));
 
 const { app } = await import("../app.js");

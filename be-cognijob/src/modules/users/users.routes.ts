@@ -14,7 +14,7 @@ import { z } from "zod";
 import { db, schema } from "../../db/index.js";
 import { successResponse } from "../../lib/api-response.js";
 import { HttpError } from "../../lib/http-error.js";
-import { deleteFile, uploadFile } from "../../lib/storage.js";
+import { deleteFile, getRequestOrigin, normalizeStoredFileUrl, uploadFile } from "../../lib/storage.js";
 import { hashPassword, comparePassword } from "../../lib/password.js";
 import { computeProfileCompleteness } from "../../lib/profile-completeness.js"; // Helper completeness
 import { authenticate } from "../../middlewares/authenticate.js";
@@ -150,7 +150,13 @@ userRouter.get(
       return res.json(
         successResponse("Profile fetched successfully", {
           ...user,
-          profile: profile ?? null,
+          photoUrl: normalizeStoredFileUrl(user.photoUrl, req),
+          profile: profile
+            ? {
+                ...profile,
+                cvUrl: normalizeStoredFileUrl(profile.cvUrl, req),
+              }
+            : null,
         })
       );
     } catch (error) {
@@ -389,11 +395,23 @@ userRouter.post(
         folder: "cv",
         fileName: `${userId}-${file.originalname}`,
         buffer: file.buffer,
-        contentType: "application/pdf"
+        contentType: "application/pdf",
+        origin: getRequestOrigin(req)
       });
 
+      // Jangan hapus file CV lama jika masih direferensikan oleh lamaran yang sudah terkirim
       if (existing?.cvStoragePath) {
-        await deleteFile(existing.cvStoragePath);
+        let isUsedInApplication = false;
+        if (existing.cvUrl) {
+          const [ref] = await db
+            .select({ applicationId: schema.jobApplications.applicationId })
+            .from(schema.jobApplications)
+            .where(eq(schema.jobApplications.cvUrl, existing.cvUrl));
+          isUsedInApplication = Boolean(ref);
+        }
+        if (!isUsedInApplication) {
+          await deleteFile(existing.cvStoragePath);
+        }
       }
 
       const cvFields = {
@@ -441,8 +459,19 @@ userRouter.delete(
         .from(schema.jobSeekerProfiles)
         .where(eq(schema.jobSeekerProfiles.userId, userId));
 
+      // Jangan hapus file CV lama jika masih direferensikan oleh lamaran yang sudah terkirim
       if (existing?.cvStoragePath) {
-        await deleteFile(existing.cvStoragePath);
+        let isUsedInApplication = false;
+        if (existing.cvUrl) {
+          const [ref] = await db
+            .select({ applicationId: schema.jobApplications.applicationId })
+            .from(schema.jobApplications)
+            .where(eq(schema.jobApplications.cvUrl, existing.cvUrl));
+          isUsedInApplication = Boolean(ref);
+        }
+        if (!isUsedInApplication) {
+          await deleteFile(existing.cvStoragePath);
+        }
       }
 
       const clearedFields = {
@@ -531,7 +560,8 @@ userRouter.post(
         folder: "profile-photos",
         fileName: `${userId}-photo.${ext}`,
         buffer: file.buffer,
-        contentType: file.mimetype
+        contentType: file.mimetype,
+        origin: getRequestOrigin(req)
       });
 
       const photoUrl = uploaded.url;

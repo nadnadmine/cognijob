@@ -10,7 +10,7 @@ import { authenticate } from "../../middlewares/authenticate.js";
 import { authorize } from "../../middlewares/authorize.js";
 import { validate } from "../../middlewares/validate.js";
 import { upload } from "../../middlewares/upload.js";
-import { deleteFile, uploadFile } from "../../lib/storage.js";
+import { deleteFile, getRequestOrigin, uploadFile } from "../../lib/storage.js";
 import { companyQuerySchema, updateCompanyProfileSchema } from "./companies.schemas.js";
 
 export const companyRouter = Router();
@@ -377,7 +377,8 @@ companyRouter.post(
         folder: "company-logos",
         fileName: `${membership.companyId}-${file.originalname}`,
         buffer: file.buffer,
-        contentType: file.mimetype
+        contentType: file.mimetype,
+        origin: getRequestOrigin(req)
       });
 
       if (companyRecord?.logoUrl) {

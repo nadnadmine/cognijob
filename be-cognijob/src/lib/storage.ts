@@ -6,6 +6,7 @@
 
 import { del, put } from "@vercel/blob";
 import { eq } from "drizzle-orm";
+import type { Request } from "express";
 import { env } from "../config/env.js";
 import { db, schema } from "../db/index.js";
 
@@ -14,6 +15,7 @@ export interface UploadFileInput {
   fileName: string;
   buffer: Buffer;
   contentType: string;
+  origin?: string;
 }
 
 export interface UploadFileResult {
@@ -21,8 +23,37 @@ export interface UploadFileResult {
   storagePath: string;
 }
 
+const STORED_FILE_URL_REGEX = /\/(?:api\/)?files\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i;
+
 const sanitizeFileName = (name: string) =>
   name.replace(/[^a-zA-Z0-9._-]/g, "_").slice(0, 180) || "file";
+
+export const getRequestOrigin = (req?: Pick<Request, "headers" | "protocol">): string => {
+  if (req) {
+    const forwardedHost = req.headers["x-forwarded-host"];
+    const host = (Array.isArray(forwardedHost) ? forwardedHost[0] : forwardedHost) || req.headers.host;
+    if (host) {
+      const forwardedProto = req.headers["x-forwarded-proto"];
+      const proto =
+        (Array.isArray(forwardedProto) ? forwardedProto[0] : forwardedProto)?.split(",")[0]?.trim() ||
+        req.protocol ||
+        (host.startsWith("localhost") || host.startsWith("127.0.0.1") ? "http" : "https");
+      return `${proto}://${host.split(",")[0].trim()}`;
+    }
+  }
+  return env.APP_BASE_URL.replace(/\/api\/?$/, "").replace(/\/$/, "");
+};
+
+export const normalizeStoredFileUrl = (
+  url: string | null | undefined,
+  req?: Pick<Request, "headers" | "protocol">
+): string | null => {
+  if (!url) return null;
+  const match = url.match(STORED_FILE_URL_REGEX);
+  if (!match) return url;
+  const origin = getRequestOrigin(req);
+  return `${origin}/api/files/${match[1]}`;
+};
 
 export const uploadFile = async (input: UploadFileInput): Promise<UploadFileResult> => {
   const safeName = sanitizeFileName(input.fileName);
@@ -54,7 +85,7 @@ export const uploadFile = async (input: UploadFileInput): Promise<UploadFileResu
     })
     .returning({ fileId: schema.storedFiles.fileId });
 
-  const baseUrl = env.APP_BASE_URL.replace(/\/$/, "");
+  const baseUrl = (input.origin || env.APP_BASE_URL).replace(/\/$/, "");
   const filesPrefix = baseUrl.endsWith("/api") ? baseUrl : `${baseUrl}/api`;
 
   return {
@@ -72,6 +103,12 @@ export const deleteFile = async (storagePathOrUrl?: string | null): Promise<void
       if (fileId) {
         await db.delete(schema.storedFiles).where(eq(schema.storedFiles.fileId, fileId));
       }
+      return;
+    }
+
+    const storedMatch = storagePathOrUrl.match(STORED_FILE_URL_REGEX);
+    if (storedMatch) {
+      await db.delete(schema.storedFiles).where(eq(schema.storedFiles.fileId, storedMatch[1]));
       return;
     }
 

@@ -58,4 +58,13 @@ api.interceptors.response.use(
   }
 );
 
+export const resolveFileUrl = (url) => {
+  if (!url || typeof url !== 'string') return url;
+  const match = url.match(/\/(?:api\/)?files\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i);
+  if (match) {
+    return `${API_BASE_URL}/files/${match[1]}`;
+  }
+  return url;
+};
+
 export default api;

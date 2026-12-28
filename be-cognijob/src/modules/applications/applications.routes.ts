@@ -12,6 +12,7 @@ import { successResponse } from "../../lib/api-response.js";
 import { HttpError } from "../../lib/http-error.js";
 import { createNotification } from "../../lib/notification.service.js";
 import { ensureRecruiterCanAccessJob } from "../../lib/access.js";
+import { normalizeStoredFileUrl } from "../../lib/storage.js";
 import { authenticate } from "../../middlewares/authenticate.js";
 import { authorize } from "../../middlewares/authorize.js";
 import { validate } from "../../middlewares/validate.js";
@@ -271,6 +272,8 @@ applicationRouter.get(
 
       const applications = rows.map((r) => ({
         ...r,
+        cvUrl: normalizeStoredFileUrl(r.cvUrl, req),
+        companyLogoUrl: normalizeStoredFileUrl(r.companyLogoUrl, req),
         applicantStatus: APPLICANT_STATUS_MAP[r.recruiterStatus],
         contextMessage: APPLICANT_STATUS_MESSAGE_MAP[r.recruiterStatus]
       }));
@@ -561,7 +564,7 @@ const listJobApplicantsHandler = (responseKey: "applications" | "applicants") =>
         applicationId: row.applicationId,
         jobId: row.jobId,
         recruiterStatus: row.recruiterStatus,
-        cvUrl: row.cvUrl,
+        cvUrl: normalizeStoredFileUrl(row.cvUrl, req),
         appliedAt: row.appliedAt,
         updatedAt: row.updatedAt,
         skills: row.skills,
@@ -619,7 +622,11 @@ jobApplicantsRouter.get(
 );
 
 // ─── Shared Recruiter Application Detail Handler ──────────────────────────────
-const getRecruiterApplicationDetail = async (applicationId: string, recruiterUserId: string) => {
+const getRecruiterApplicationDetail = async (
+  applicationId: string,
+  recruiterUserId: string,
+  req: Parameters<Parameters<typeof applicationRouter.get>[1]>[0]
+) => {
   const [row] = await db
     .select({
       applicationId: schema.jobApplications.applicationId,
@@ -673,7 +680,7 @@ const getRecruiterApplicationDetail = async (applicationId: string, recruiterUse
     jobId: row.jobId,
     jobTitle: row.jobTitle,
     recruiterStatus: row.recruiterStatus,
-    cvUrl: row.cvUrl,
+    cvUrl: normalizeStoredFileUrl(row.cvUrl, req),
     appliedAt: row.appliedAt,
     updatedAt: row.updatedAt,
     skills: row.skills,
@@ -683,7 +690,7 @@ const getRecruiterApplicationDetail = async (applicationId: string, recruiterUse
     organizationExperience: row.organizationExperience,
     interests: row.interests,
     profileCompleteness: row.profileCompleteness,
-    profileCvUrl: row.profileCvUrl,
+    profileCvUrl: normalizeStoredFileUrl(row.profileCvUrl, req),
     cvFileName: row.cvFileName,
     cvFileSize: row.cvFileSize,
     cvMimeType: row.cvMimeType,
@@ -701,7 +708,7 @@ applicationRouter.get(
   async (req, res, next) => {
     try {
       const { applicationId } = req.params as { applicationId: string };
-      const detail = await getRecruiterApplicationDetail(applicationId, req.user!.userId);
+      const detail = await getRecruiterApplicationDetail(applicationId, req.user!.userId, req);
       return res.json(successResponse("Application detail fetched successfully", detail));
     } catch (error) {
       return next(error);
@@ -718,7 +725,7 @@ applicationRouter.get(
   async (req, res, next) => {
     try {
       const { id } = req.params as { id: string };
-      const detail = await getRecruiterApplicationDetail(id, req.user!.userId);
+      const detail = await getRecruiterApplicationDetail(id, req.user!.userId, req);
       return res.json(successResponse("Application fetched successfully", detail));
     } catch (error) {
       return next(error);

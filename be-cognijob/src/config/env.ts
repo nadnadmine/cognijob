@@ -6,8 +6,10 @@ import { z } from "zod";
 dotenv.config({ path: path.resolve(process.cwd(), ".env") });
 dotenv.config({ path: path.resolve(process.cwd(), "../.env") });
 
-const vercelOrigin = process.env.VERCEL_URL
-  ? `https://${process.env.VERCEL_URL.replace(/^https?:\/\//, "")}`
+const rawVercelHost =
+  process.env.VERCEL_PROJECT_PRODUCTION_URL || process.env.VERCEL_URL;
+const vercelOrigin = rawVercelHost
+  ? `https://${rawVercelHost.replace(/^https?:\/\//, "")}`
   : undefined;
 
 const envSchema = z.object({
