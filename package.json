@@ -4,7 +4,7 @@
   "private": true,
   "description": "CogniJob Fullstack Monorepo (Frontend React + Backend Express) untuk deployment terpadu di Vercel",
   "scripts": {
-    "install:all": "npm --prefix be-cognijob install --no-audit --no-fund && npm --prefix fe-cognijob install --no-audit --no-fund",
+    "install:all": "cd be-cognijob && npm install --include=dev --no-audit --no-fund && cd ../fe-cognijob && npm install --include=dev --no-audit --no-fund",
     "dev:be": "npm --prefix be-cognijob run dev",
     "dev:fe": "npm --prefix fe-cognijob run dev",
     "build:be": "npm --prefix be-cognijob run build:vercel",
