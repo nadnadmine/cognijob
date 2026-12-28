@@ -20,6 +20,7 @@ Repository ini menggabungkan **Frontend (`fe-cognijob`)** dan **Backend API (`be
 - [Deployment di Vercel (Fullstack Single-Repo + Neon)](#deployment-di-vercel-fullstack-single-repo--neon)
 - [Keamanan & Integritas Data](#keamanan--integritas-data)
 - [Dokumen Referensi](#dokumen-referensi)
+- [Tim Proyek](#tim-proyek)
 
 ---
 
@@ -269,3 +270,14 @@ Proyek ini sudah dikonfigurasi di [vercel.json](./vercel.json) agar Frontend dan
 - [PRD.md](./PRD.md) — Product Requirements Document v2.0 (acuan produk & alur bisnis).
 - [DESIGN.md](./DESIGN.md) — Panduan resmi sistem desain, palet warna, tipografi, dan komponen UI CogniJob.
 - [AUDIT_AND_FIXES.md](./AUDIT_AND_FIXES.md) — Laporan audit menyeluruh & daftar perbaikan yang telah diimplementasikan.
+
+---
+
+## Tim Proyek
+
+| Peran | Anggota |
+| :--- | :--- |
+| **Product Manager** | Indah Farida Kumala, Jean Sabrina Delifa |
+| **UI/UX Designer** | Allifah Sava Fikrana, Nadia Ivanova |
+| **Frontend Developer** | Sekar Rizky Anggraini, Syahla Amalia Ivanka, Luthfi Jatmiko Nugroho |
+| **Backend Developer** | Naura Belva Qonita, Nadia Jasmine Aulia |
