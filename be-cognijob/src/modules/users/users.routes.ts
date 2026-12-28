@@ -4,18 +4,17 @@
 // Routes:
 //   GET    /users/profile       → Ambil profil lengkap (user + job_seeker_profiles)
 //   PUT    /users/profile       → Update profil (data user + profil job seeker)
-//   POST   /users/cv            → Upload CV baru ke Supabase Storage (PDF ≤ 5 MB)
-//   POST   /users/photo         → Upload foto profil ke Supabase Storage
+//   POST   /users/cv            → Upload CV baru ke Object Storage (PDF ≤ 5 MB)
+//   POST   /users/photo         → Upload foto profil ke Object Storage
 //   DELETE /users/account       → Hapus akun sendiri
 
 import { eq } from "drizzle-orm";
 import { Router } from "express";
 import { z } from "zod";
-import { env } from "../../config/env.js";
 import { db, schema } from "../../db/index.js";
 import { successResponse } from "../../lib/api-response.js";
 import { HttpError } from "../../lib/http-error.js";
-import { supabase } from "../../lib/supabase.js";
+import { deleteFile, uploadFile } from "../../lib/storage.js";
 import { hashPassword, comparePassword } from "../../lib/password.js";
 import { computeProfileCompleteness } from "../../lib/profile-completeness.js"; // Helper completeness
 import { authenticate } from "../../middlewares/authenticate.js";
@@ -330,7 +329,7 @@ userRouter.put(
  *     tags: [Users]
  *     summary: Upload or replace CV (PDF ≤ 5 MB)
  *     description: |
- *       Upload CV ke Supabase Storage. Hanya menerima PDF, maks 5 MB.
+ *       Upload CV ke Object Storage (Vercel Blob atau fallback tabel Neon `stored_files`). Hanya menerima PDF, maks 5 MB.
  *       URL hasil upload disimpan di job_seeker_profiles.cv_url.
  *       Dipakai di halaman Profile ("Edit CV") dan form lamaran ("Gunakan CV dari profil saya").
  *     security:
@@ -381,36 +380,30 @@ userRouter.post(
       }
 
       const uploadedAt = new Date();
-      const filePath = `${userId}/cv.pdf`;
-      const { error: uploadError } = await supabase.storage
-        .from(env.SUPABASE_BUCKET)
-        .upload(filePath, file.buffer, {
-          contentType: "application/pdf",
-          upsert: true,
-        });
-
-      if (uploadError) {
-        throw new HttpError(500, `Failed to upload CV: ${uploadError.message}`);
-      }
-
-      const { data: urlData } = supabase.storage
-        .from(env.SUPABASE_BUCKET)
-        .getPublicUrl(filePath);
-
-      const cvUrl = urlData.publicUrl;
-      const cvFields = {
-        cvUrl,
-        cvFileName: file.originalname,
-        cvFileSize: file.size,
-        cvMimeType: file.mimetype,
-        cvStoragePath: filePath,
-        cvUploadedAt: uploadedAt,
-      };
-
       const [existing] = await db
         .select()
         .from(schema.jobSeekerProfiles)
         .where(eq(schema.jobSeekerProfiles.userId, userId));
+
+      const uploaded = await uploadFile({
+        folder: "cv",
+        fileName: `${userId}-${file.originalname}`,
+        buffer: file.buffer,
+        contentType: "application/pdf"
+      });
+
+      if (existing?.cvStoragePath) {
+        await deleteFile(existing.cvStoragePath);
+      }
+
+      const cvFields = {
+        cvUrl: uploaded.url,
+        cvFileName: file.originalname,
+        cvFileSize: file.size,
+        cvMimeType: file.mimetype,
+        cvStoragePath: uploaded.storagePath,
+        cvUploadedAt: uploadedAt,
+      };
 
       const profileCompleteness = computeProfileCompleteness({ ...(existing ?? {}), ...cvFields });
 
@@ -449,11 +442,7 @@ userRouter.delete(
         .where(eq(schema.jobSeekerProfiles.userId, userId));
 
       if (existing?.cvStoragePath) {
-        try {
-          await supabase.storage.from(env.SUPABASE_BUCKET).remove([existing.cvStoragePath]);
-        } catch (err) {
-          console.warn("[Users] Failed to remove CV from storage:", err);
-        }
+        await deleteFile(existing.cvStoragePath);
       }
 
       const clearedFields = {
@@ -494,7 +483,7 @@ userRouter.delete(
  *     tags: [Users]
  *     summary: Upload or replace profile photo
  *     description: |
- *       Upload foto profil ke Supabase Storage.
+ *       Upload foto profil ke Object Storage (Vercel Blob atau fallback tabel Neon `stored_files`).
  *       Menerima JPEG/PNG/WEBP, maks 2 MB.
  *       URL disimpan di users.photo_url.
  *     security:
@@ -537,25 +526,15 @@ userRouter.post(
         throw new HttpError(400, "Photo size must not exceed 2 MB");
       }
 
-      const ext = file.mimetype.split("/")[1];
-      const filePath = `${userId}/photo.${ext}`;
+      const ext = file.mimetype.split("/")[1] || "png";
+      const uploaded = await uploadFile({
+        folder: "profile-photos",
+        fileName: `${userId}-photo.${ext}`,
+        buffer: file.buffer,
+        contentType: file.mimetype
+      });
 
-      const { error: uploadError } = await supabase.storage
-        .from("profile-photos")
-        .upload(filePath, file.buffer, {
-          contentType: file.mimetype,
-          upsert: true,
-        });
-
-      if (uploadError) {
-        throw new HttpError(500, `Failed to upload photo: ${uploadError.message}`);
-      }
-
-      const { data: urlData } = supabase.storage
-        .from("profile-photos")
-        .getPublicUrl(filePath);
-
-      const photoUrl = urlData.publicUrl;
+      const photoUrl = uploaded.url;
 
       await db
         .update(schema.users)

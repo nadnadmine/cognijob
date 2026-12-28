@@ -10,7 +10,7 @@ import { authenticate } from "../../middlewares/authenticate.js";
 import { authorize } from "../../middlewares/authorize.js";
 import { validate } from "../../middlewares/validate.js";
 import { upload } from "../../middlewares/upload.js";
-import { supabase } from "../../lib/supabase.js";
+import { deleteFile, uploadFile } from "../../lib/storage.js";
 import { companyQuerySchema, updateCompanyProfileSchema } from "./companies.schemas.js";
 
 export const companyRouter = Router();
@@ -373,40 +373,24 @@ companyRouter.post(
         .from(schema.companies)
         .where(eq(schema.companies.companyId, membership.companyId));
 
-      const filePath = `logos/${membership.companyId}/${Date.now()}-${file.originalname}`;
-      
-      const { error: uploadError } = await supabase.storage
-        .from("company-logo")
-        .upload(filePath, file.buffer, {
-          contentType: file.mimetype,
-          upsert: true,
-        });
+      const uploaded = await uploadFile({
+        folder: "company-logos",
+        fileName: `${membership.companyId}-${file.originalname}`,
+        buffer: file.buffer,
+        contentType: file.mimetype
+      });
 
-      if (uploadError) throw new HttpError(500, uploadError.message);
-
-      // Hapus logo lama dari storage jika sebelumnya sudah ada logo
       if (companyRecord?.logoUrl) {
-        try {
-          const oldPath = companyRecord.logoUrl.split("/public/company-logo/")[1];
-          if (oldPath) {
-            await supabase.storage.from("company-logo").remove([oldPath]);
-          }
-        } catch (err) {
-          console.warn("[Cleanup] Gagal menghapus logo lama:", err);
-        }
+        await deleteFile(companyRecord.logoUrl);
       }
-
-      const { data: urlData } = supabase.storage
-        .from("company-logo")
-        .getPublicUrl(filePath);
 
       await db
         .update(schema.companies)
-        .set({ logoUrl: urlData.publicUrl, updatedAt: new Date() })
+        .set({ logoUrl: uploaded.url, updatedAt: new Date() })
         .where(eq(schema.companies.companyId, membership.companyId));
 
       return res.json(successResponse("Company logo updated successfully", {
-        logoUrl: urlData.publicUrl,
+        logoUrl: uploaded.url,
       }));
     } catch (error) {
       return next(error);

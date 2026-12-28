@@ -5,8 +5,8 @@ import { signAccessToken } from "../lib/jwt.js";
 const mockSelect = vi.fn();
 const mockUpdate = vi.fn();
 const mockInsert = vi.fn();
-const mockSupabaseUpload = vi.fn();
-const mockSupabaseGetPublicUrl = vi.fn();
+const mockUploadFile = vi.fn();
+const mockDeleteFile = vi.fn();
 
 vi.mock("../db/index.js", async () => {
   const actual = await vi.importActual<typeof import("../db/index.js")>("../db/index.js");
@@ -21,15 +21,9 @@ vi.mock("../db/index.js", async () => {
   };
 });
 
-vi.mock("../lib/supabase.js", () => ({
-  supabase: {
-    storage: {
-      from: vi.fn(() => ({
-        upload: mockSupabaseUpload,
-        getPublicUrl: mockSupabaseGetPublicUrl
-      }))
-    }
-  }
+vi.mock("../lib/storage.js", () => ({
+  uploadFile: mockUploadFile,
+  deleteFile: mockDeleteFile
 }));
 
 const { app } = await import("../app.js");
@@ -132,12 +126,11 @@ const mockSingleSelect = (rows: unknown[]) => {
 describe("Profile API", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    mockSupabaseUpload.mockResolvedValue({ error: null });
-    mockSupabaseGetPublicUrl.mockReturnValue({
-      data: {
-        publicUrl: "https://example.supabase.co/storage/v1/object/public/cv-files/cv.pdf"
-      }
+    mockUploadFile.mockResolvedValue({
+      url: "https://blob.vercel-storage.com/cv/resume.pdf",
+      storagePath: "https://blob.vercel-storage.com/cv/resume.pdf"
     });
+    mockDeleteFile.mockResolvedValue(undefined);
   });
 
   it("returns the authenticated job seeker profile", async () => {
@@ -203,11 +196,11 @@ describe("Profile API", () => {
   it("uploads and saves the authenticated job seeker CV", async () => {
     const updatedProfile = {
       ...profileRow,
-      cvUrl: "https://example.supabase.co/storage/v1/object/public/cv-files/cv.pdf",
+      cvUrl: "https://blob.vercel-storage.com/cv/resume.pdf",
       cvFileName: "resume.pdf",
       cvFileSize: 8,
       cvMimeType: "application/pdf",
-      cvStoragePath: "11111111-1111-4111-8111-111111111111/cv.pdf",
+      cvStoragePath: "https://blob.vercel-storage.com/cv/resume.pdf",
       cvUploadedAt: new Date("2026-04-30T00:00:00.000Z"),
       profileCompleteness: 91
     };
@@ -227,7 +220,7 @@ describe("Profile API", () => {
     expect(response.body.success).toBe(true);
     expect(response.body.data.cvUrl).toBe(updatedProfile.cvUrl);
     expect(response.body.data.cvFileName).toBe(updatedProfile.cvFileName);
-    expect(mockSupabaseUpload).toHaveBeenCalledTimes(1);
+    expect(mockUploadFile).toHaveBeenCalledTimes(1);
     expect(values).toHaveBeenCalledWith(
       expect.objectContaining({
         userId: profileRow.userId,

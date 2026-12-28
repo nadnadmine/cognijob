@@ -2,10 +2,10 @@
 
 **Tanggal Audit:** 28 Desember 2026  
 **Status Eksekusi:** ✅ Seluruh perbaikan kode P0, P1, P2, dan P3 telah diimplementasikan pada `be-cognijob` dan `fe-cognijob` serta diverifikasi (`eslint`, `vite build`, `tsc --noEmit`, `build:vercel`, dan `vitest`).  
-**Tindakan Manual Wajib (Ops/Deploy):**
-1. **Rotasi Kredensial (P0-1):** Segera ganti password PostgreSQL Supabase, `JWT_SECRET`, dan `SUPABASE_SERVICE_ROLE_KEY` pada environment produksi (Vercel/Supabase) karena sebelumnya pernah ter-commit di `.env.example`.
-2. **Migrasi Database:** Jalankan `npx tsx run_migration.ts` (atau eksekusi SQL di `run_migration.ts`) terhadap database Supabase untuk menambahkan kolom `companies.invite_code`, `job_applications.is_identity_revealed`, dan `job_applications.identity_revealed_at`.
-3. **Environment Variables:** Tambahkan `FRONTEND_URL` pada environment backend (`be-cognijob`) dan `VITE_API_URL` pada environment frontend (`fe-cognijob`).
+**Tindakan Manual Wajib (Ops/Deploy — Monorepo Vercel + Neon PostgreSQL):**
+1. **Kredensial & Database Neon (P0-1):** Buat proyek baru di **Neon** dan set `DATABASE_URL` (pooled connection string), `DIRECT_URL` (direct/unpooled connection string), serta `JWT_SECRET` baru yang kuat (≥ 32 karakter) pada `.env` lokal dan Vercel Environment Variables.
+2. **Migrasi Database Neon:** Jalankan `npm run db:migrate` dari root repository untuk mengeksekusi seluruh `schema.sql` (termasuk tabel `stored_files`) dan migrasi kolom tambahan (`companies.invite_code`, `job_applications.is_identity_revealed`, `job_applications.identity_revealed_at`).
+3. **Storage & Environment Variables:** Secara default upload file (CV, foto profil, logo perusahaan) otomatis tersimpan di Neon (`stored_files` via `/api/files/:fileId`). Opsional: tambahkan `BLOB_READ_WRITE_TOKEN` (Vercel Blob) di Vercel untuk CDN object storage eksternal. Untuk deploy monorepo satu domain, `VITE_API_URL` tidak perlu diisi (otomatis memakai `/api`).
 
 **Cakupan:** Backend ([be-cognijob](file:///C:/Users/Nadia%20jasmine%20aulia/Downloads/cognijob/be-cognijob)), Frontend ([fe-cognijob](file:///C:/Users/Nadia%20jasmine%20aulia/Downloads/cognijob/fe-cognijob)), Arsitektur Database, Keamanan, dan Business/User Flow terhadap `PRD Cognijob (1).pdf`.
 

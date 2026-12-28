@@ -361,6 +361,17 @@ export const recruiterPreferences = pgTable(
   }
 );
 
+// ─── STORED FILES (Fallback Object Storage di Neon Postgres) ──────────────────
+export const storedFiles = pgTable("stored_files", {
+  fileId: uuid("file_id").defaultRandom().primaryKey(),
+  folder: varchar("folder", { length: 100 }).notNull(),
+  fileName: varchar("file_name", { length: 255 }).notNull(),
+  mimeType: varchar("mime_type", { length: 150 }).notNull(),
+  fileSize: integer("file_size").notNull(),
+  dataBase64: text("data_base64").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow()
+});
+
 // ─── TYPES ────────────────────────────────────────────────────────────────────
 export type UserRole = (typeof userRoleEnum.enumValues)[number];
 export type JobStatus = (typeof jobStatusEnum.enumValues)[number];

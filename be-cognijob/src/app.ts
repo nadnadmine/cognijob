@@ -24,6 +24,7 @@ import { companyRouter } from "./modules/companies/companies.routes.js";
 import { ratingRouter } from "./modules/ratings/ratings.routes.js";
 import { notificationRouter } from "./modules/notifications/notifications.routes.js";
 import { conversationRouter } from "./modules/messages/conversations.routes.js";
+import { filesRouter } from "./modules/files/files.routes.js";
 
 export const app = express();
 const pinoHttp = pinoHttpModule.default ?? pinoHttpModule;
@@ -76,6 +77,9 @@ apiRouter.use("/notifications", notificationRouter);
 
 // Messages & conversations
 apiRouter.use("/conversations", conversationRouter);
+
+// Stored files fallback (Neon Postgres storage)
+apiRouter.use("/files", filesRouter);
 
 // Mount di /api terlebih dahulu (untuk single-repo fullstack Vercel), lalu di /
 app.use("/api", apiRouter);

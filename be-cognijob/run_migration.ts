@@ -1,30 +1,46 @@
+import fs from "node:fs";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 import pg from "pg";
 import dotenv from "dotenv";
 
-dotenv.config({ path: path.resolve(process.cwd(), ".env") });
-dotenv.config({ path: path.resolve(process.cwd(), "../.env") });
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+dotenv.config({ path: path.resolve(__dirname, ".env") });
+dotenv.config({ path: path.resolve(__dirname, "../.env") });
 
-const connectionString = process.env.DIRECT_URL || process.env.DATABASE_URL;
+const rawConnectionString = process.env.DIRECT_URL || process.env.DATABASE_URL;
 
-if (!connectionString) {
-  console.error("Database connection string not found in environment variables.");
+if (!rawConnectionString) {
+  console.error("Database connection string (DIRECT_URL / DATABASE_URL) not found in environment variables.");
   process.exit(1);
 }
 
-console.log("Connecting to database:", connectionString.split("@")[1]);
+const parsedUrl = new URL(rawConnectionString);
+const isLocal = parsedUrl.hostname === "localhost" || parsedUrl.hostname === "127.0.0.1";
+parsedUrl.searchParams.delete("sslmode");
+parsedUrl.searchParams.delete("channel_binding");
+
+console.log("Connecting to Neon PostgreSQL:", parsedUrl.hostname);
 
 const client = new pg.Client({
-  connectionString,
-  ssl: { rejectUnauthorized: false }
+  connectionString: parsedUrl.toString(),
+  ssl: isLocal ? undefined : { rejectUnauthorized: false }
 });
 
 async function run() {
   try {
     await client.connect();
-    console.log("Connected successfully. Running migration SQL...");
+    console.log("Connected successfully. Applying base schema (schema.sql) & incremental migrations...");
 
-    const sql = `
+    // 1. Jalankan schema.sql penuh (aman karena semua memakai IF NOT EXISTS)
+    const schemaPath = path.resolve(__dirname, "schema.sql");
+    if (fs.existsSync(schemaPath)) {
+      const baseSql = fs.readFileSync(schemaPath, "utf8");
+      await client.query(baseSql);
+    }
+
+    // 2. Pastikan kolom & tabel tambahan tersedia jika DB berasal dari versi lama
+    const incrementalSql = `
       ALTER TYPE notification_type ADD VALUE IF NOT EXISTS 'new_applicant';
 
       ALTER TABLE "users" ADD COLUMN IF NOT EXISTS "first_name" varchar(75);
@@ -45,28 +61,13 @@ async function run() {
 
       ALTER TABLE "job_applications" ADD COLUMN IF NOT EXISTS "is_identity_revealed" boolean NOT NULL DEFAULT false;
       ALTER TABLE "job_applications" ADD COLUMN IF NOT EXISTS "identity_revealed_at" timestamptz;
-
-      CREATE TABLE IF NOT EXISTS "company_follows" (
-        "follow_id" uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-        "company_id" uuid NOT NULL REFERENCES "companies"("company_id") ON DELETE CASCADE,
-        "user_id" uuid NOT NULL REFERENCES "users"("user_id") ON DELETE CASCADE,
-        "followed_at" timestamptz NOT NULL DEFAULT NOW(),
-        CONSTRAINT "uq_user_company_follow" UNIQUE ("company_id", "user_id")
-      );
-
-      CREATE TABLE IF NOT EXISTS "recruiter_preferences" (
-        "preference_id" uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-        "user_id" uuid NOT NULL UNIQUE REFERENCES "users"("user_id") ON DELETE CASCADE,
-        "notification_new_applicants" boolean NOT NULL DEFAULT true,
-        "notification_marketing" boolean NOT NULL DEFAULT false,
-        "updated_at" timestamptz NOT NULL DEFAULT NOW()
-      );
     `;
 
-    await client.query(sql);
-    console.log("Migration executed successfully!");
+    await client.query(incrementalSql);
+    console.log("Neon PostgreSQL migration completed successfully!");
   } catch (error) {
     console.error("Migration failed:", error);
+    process.exitCode = 1;
   } finally {
     await client.end();
   }

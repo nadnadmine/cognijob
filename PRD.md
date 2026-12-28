@@ -90,10 +90,10 @@ Seluruh sistem menggunakan **1 enum kanonikal** di database dan API dengan label
    - Satu instance Axios terpusat (`src/services/api.js`) untuk seluruh service (dilarang mencampur `fetch` manual atau key storage berbeda).
 2. **Backend API (`be-cognijob`):** Node.js + Express 5 + TypeScript + Drizzle ORM + Zod validation + JWT Auth.
    - Satu struktur router tunggal (`src/modules/*`) yang di-mount di `src/app.ts` (folder duplikat `src/routes/*` dan `src/schemas/*` harus dibersihkan).
-3. **Database:** PostgreSQL (Supabase) yang dikelola konsisten via Drizzle schema (`src/db/schema.ts`) dan migrasi SQL (`drizzle/`).
-4. **Object Storage:** Supabase Storage untuk CV (PDF maks 5 MB), Foto Profil (JPG/PNG/WEBP maks 2 MB), dan Logo Perusahaan (JPG/PNG/WEBP maks 2 MB).
+3. **Database:** PostgreSQL (**Neon**) yang dikelola konsisten via Drizzle schema (`src/db/schema.ts`), `schema.sql`, dan script migrasi (`be-cognijob/run_migration.ts`).
+4. **Object Storage:** Dual-mode storage (`src/lib/storage.ts`): menggunakan **Vercel Blob** jika `BLOB_READ_WRITE_TOKEN` dikonfigurasi, atau otomatis fallback ke tabel Neon `stored_files` (disajikan via `GET /api/files/:fileId`) untuk CV (PDF maks 5 MB), Foto Profil (JPG/PNG/WEBP maks 2 MB), dan Logo Perusahaan (JPG/PNG/WEBP maks 2 MB).
 5. **Email Service & Reset Password:** SMTP (Nodemailer) dengan link reset mengarah ke `${FRONTEND_URL}/reset-password?token=...`.
-6. **Real-Time / Near Real-Time Sync:** Karena backend berjalan di lingkungan serverless (Vercel), pembaruan pesan dan notifikasi menggunakan **polling terkontrol (interval 5–15 detik saat halaman aktif)** atau **Supabase Realtime client subscription yang aman per user/conversation**, bukan `ws` server atau broadcast global tanpa otorisasi.
+6. **Real-Time / Near Real-Time Sync:** Karena backend berjalan di lingkungan serverless (Vercel), pembaruan pesan dan notifikasi menggunakan **polling terkontrol (interval 5–15 detik saat halaman aktif)**, bukan `ws` server atau broadcast global tanpa otorisasi.
 
 ---
 

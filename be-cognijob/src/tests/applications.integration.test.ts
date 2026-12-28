@@ -142,7 +142,7 @@ describe("Applications API", () => {
             jobId: JOB_ID,
             userId: "aaaa0000-0000-4000-8000-000000000001",
             isAnonymous: true,
-            cvUrl: "https://storage.supabase.co/cv.pdf",
+            cvUrl: "https://cdn.cognijob.test/cv.pdf",
             recruiterStatus: "submitted"
           }
         ])
@@ -155,7 +155,7 @@ describe("Applications API", () => {
       .send({
         jobId: JOB_ID,
         isAnonymous: true,
-        cvUrl: "https://storage.supabase.co/cv.pdf"
+        cvUrl: "https://cdn.cognijob.test/cv.pdf"
       });
 
     expect(response.status).toBe(201);
@@ -190,7 +190,7 @@ describe("Applications API", () => {
       .set(seekerHeader)
       .send({
         jobId: JOB_ID,
-        cvUrl: "https://storage.supabase.co/cv.pdf"
+        cvUrl: "https://cdn.cognijob.test/cv.pdf"
       });
 
     expect(response.status).toBe(409);
@@ -209,7 +209,7 @@ describe("Applications API", () => {
     const response = await request(app)
       .post("/applications")
       .set(seekerHeader)
-      .send({ jobId: JOB_ID, cvUrl: "https://storage.supabase.co/cv.pdf" });
+      .send({ jobId: JOB_ID, cvUrl: "https://cdn.cognijob.test/cv.pdf" });
 
     expect(response.status).toBe(400);
     expect(response.body.message).toBe("This job is not accepting applications");
@@ -219,7 +219,7 @@ describe("Applications API", () => {
     const response = await request(app)
       .post("/applications")
       .set(recruiterHeader)
-      .send({ jobId: JOB_ID, cvUrl: "https://storage.supabase.co/cv.pdf" });
+      .send({ jobId: JOB_ID, cvUrl: "https://cdn.cognijob.test/cv.pdf" });
 
     expect(response.status).toBe(403);
   });

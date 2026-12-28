@@ -204,6 +204,16 @@ CREATE TABLE IF NOT EXISTS recruiter_preferences (
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
+CREATE TABLE IF NOT EXISTS stored_files (
+    file_id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    folder VARCHAR(100) NOT NULL,
+    file_name VARCHAR(255) NOT NULL,
+    mime_type VARCHAR(150) NOT NULL,
+    file_size INT NOT NULL,
+    data_base64 TEXT NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
 CREATE INDEX IF NOT EXISTS idx_users_role ON users(role);
 CREATE INDEX IF NOT EXISTS idx_company_recruiters_company_id ON company_recruiters(company_id);
 CREATE INDEX IF NOT EXISTS idx_job_listings_company_id ON job_listings(company_id);
