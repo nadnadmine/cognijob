@@ -1,0 +1,26 @@
+# Dependencies
+node_modules/
+be-cognijob/node_modules/
+fe-cognijob/node_modules/
+
+# Environment variables (JANGAN pernah commit file .env berisi kredensial!)
+.env
+.env.local
+.env.*.local
+be-cognijob/.env
+fe-cognijob/.env
+
+# Build outputs
+fe-cognijob/dist/
+be-cognijob/dist/
+.vercel/
+coverage/
+
+# Logs & OS files
+*.log
+npm-debug.log*
+.DS_Store
+Thumbs.db
+.vscode/*
+!.vscode/extensions.json
+.idea/
